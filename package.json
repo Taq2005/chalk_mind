@@ -1,0 +1,41 @@
+{
+  "name": "chalkmind",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/copy-tldraw-assets.mjs",
+    "predev": "node scripts/copy-tldraw-assets.mjs",
+    "prebuild": "node scripts/copy-tldraw-assets.mjs"
+  },
+  "dependencies": {
+    "@tldraw/assets": "^5.7.0",
+    "function-plot": "^1.26.1",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.91.0",
+    "mathjs": "^15.3.0",
+    "mathlive": "^0.111.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tldraw": "^5.7.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/katex": "^0.16.8",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vercel/node": "^40.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9",
+    "vite": "^8.4.3"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}

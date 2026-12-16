@@ -1,0 +1,659 @@
+/* ChalkMind Phase 2: matrices, graph editor, equation dialog, page tabs, shortcuts. Uses the tokens from index.css. */
+
+:root {
+  /* MathLive's on-screen keyboard must sit above our dialog. */
+  --keyboard-zindex: 2000;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared form controls                                                */
+/* ------------------------------------------------------------------ */
+.cm-input {
+  box-sizing: border-box;
+  height: 34px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--cm-line);
+  background: var(--cm-inset);
+  color: var(--cm-ink);
+  font: 500 13px var(--cm-font-mono);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.cm-input::placeholder {
+  color: var(--cm-muted);
+  opacity: 0.7;
+}
+.cm-input:focus {
+  border-color: var(--cm-chalk);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--cm-chalk) 22%, transparent);
+}
+.cm-input[aria-invalid='true'] {
+  border-color: var(--cm-bad);
+}
+.cm-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cm-muted) !important;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cm-icon-btn:hover:not(:disabled) {
+  background: var(--cm-panel-2);
+  color: var(--cm-ink) !important;
+}
+.cm-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------------ */
+/* Context bar can now hold five matrix buttons                        */
+/* ------------------------------------------------------------------ */
+.cm-ctx {
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ------------------------------------------------------------------ */
+/* Matrix shape                                                        */
+/* ------------------------------------------------------------------ */
+.cm-matrix-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 0 22px;
+  box-sizing: border-box;
+}
+.cm-matrix-name {
+  width: 0;
+  flex: 1 1 90px;
+  min-width: 60px;
+  height: 30px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cm-chalk);
+  font: 700 17px var(--cm-font-display);
+  letter-spacing: -0.01em;
+  outline: none;
+  text-overflow: ellipsis;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.cm-matrix-name:hover {
+  border-color: var(--cm-line);
+}
+.cm-matrix-name:focus {
+  border-color: var(--cm-chalk);
+  background: var(--cm-inset);
+}
+.cm-matrix-steppers {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.cm-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  border: 1px solid var(--cm-line);
+  border-radius: 8px;
+  background: var(--cm-inset);
+  font: 500 11px var(--cm-font-mono);
+  color: var(--cm-ink);
+}
+.cm-stepper span {
+  padding: 0 2px;
+  white-space: nowrap;
+}
+.cm-stepper i {
+  font-style: normal;
+  color: var(--cm-muted);
+}
+.cm-stepper button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cm-muted) !important;
+}
+.cm-stepper button:hover:not(:disabled) {
+  background: var(--cm-panel-2);
+  color: var(--cm-ink) !important;
+}
+.cm-stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.cm-matrix-body {
+  box-sizing: border-box;
+}
+.cm-matrix-grid {
+  position: relative;
+  display: grid;
+  width: max-content;
+  margin: 0 auto;
+  padding: 4px 13px;
+}
+.cm-matrix-grid::before,
+.cm-matrix-grid::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  border: 2px solid var(--cm-ink);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.cm-matrix-grid::before {
+  left: 0;
+  border-right: 0;
+  border-radius: 5px 0 0 5px;
+}
+.cm-matrix-grid::after {
+  right: 0;
+  border-left: 0;
+  border-radius: 0 5px 5px 0;
+}
+.cm-cell {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--cm-line);
+  border-radius: 9px;
+  background: var(--cm-inset);
+  color: var(--cm-ink);
+  text-align: center;
+  font: 500 15px var(--cm-font-mono);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.cm-cell::placeholder {
+  color: var(--cm-muted);
+  opacity: 0.4;
+}
+.cm-cell:hover {
+  border-color: var(--cm-muted);
+}
+.cm-cell:focus {
+  border-color: var(--cm-chalk);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--cm-chalk) 22%, transparent);
+}
+
+/* ------------------------------------------------------------------ */
+/* Graph legend and points of interest                                 */
+/* ------------------------------------------------------------------ */
+.cm-legend {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cm-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  min-width: 0;
+}
+.cm-legend-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.cm-graph-plot .function-plot .cm-poi-label {
+  font: 600 10.5px var(--cm-font-mono);
+  fill: var(--cm-ink);
+  paint-order: stroke;
+  stroke: var(--cm-inset);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.cm-graph-plot .function-plot .cm-poi-dot {
+  stroke-width: 2.5px;
+  cursor: help;
+}
+
+/* ------------------------------------------------------------------ */
+/* Graph editor panel                                                  */
+/* ------------------------------------------------------------------ */
+.cm-gpanel {
+  position: absolute;
+  z-index: 250;
+  width: 372px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  animation: cm-pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cm-gpanel-title {
+  margin: 0 0 8px;
+  font: 500 10.5px var(--cm-font-mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--cm-muted);
+}
+.cm-gpanel-title + .cm-fnlist {
+  margin-top: 0;
+}
+.cm-fnlist {
+  display: grid;
+  gap: 7px;
+}
+.cm-fnrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cm-fnrow .cm-input {
+  flex: 1;
+}
+.cm-fndot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.cm-fnerr {
+  margin: 3px 0 0 20px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--cm-bad);
+}
+.cm-gpanel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+.cm-gpanel hr {
+  height: 1px;
+  margin: 12px 0 10px;
+  border: 0;
+  background: var(--cm-line);
+}
+.cm-domain {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.cm-domain label {
+  display: grid;
+  gap: 4px;
+  font: 500 10.5px var(--cm-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cm-muted);
+}
+.cm-domain .cm-input {
+  width: 100%;
+  padding: 0 8px;
+  text-align: center;
+}
+.cm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.cm-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--cm-chalk);
+}
+
+/* ------------------------------------------------------------------ */
+/* Modal (equation input, shortcuts)                                   */
+/* ------------------------------------------------------------------ */
+.cm-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 600;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in oklab, #000 46%, transparent);
+  animation: cm-fade 0.15s ease-out;
+}
+@keyframes cm-fade {
+  from {
+    opacity: 0;
+  }
+}
+.cm-modal {
+  width: min(580px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px 22px 18px;
+  animation: cm-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cm-modal h2 {
+  margin: 0 0 4px;
+  font: 700 20px var(--cm-font-display);
+  letter-spacing: -0.015em;
+}
+.cm-modal-sub {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--cm-muted);
+}
+.cm-mathbox {
+  min-height: 64px;
+  border: 1px solid var(--cm-line);
+  border-radius: 12px;
+  background: var(--cm-inset);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.cm-mathbox:focus-within {
+  border-color: var(--cm-chalk);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--cm-chalk) 22%, transparent);
+}
+.cm-mathbox math-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--cm-ink);
+  font-size: 30px;
+  outline: none;
+  border: 0;
+  --caret-color: var(--cm-chalk);
+  --selection-background-color: color-mix(in oklab, var(--cm-chalk) 30%, transparent);
+  --selection-color: var(--cm-ink);
+  --primary: var(--cm-chalk);
+  --contains-highlight-background-color: transparent;
+}
+.cm-mathbox math-field::part(virtual-keyboard-toggle),
+.cm-mathbox math-field::part(menu-toggle) {
+  color: var(--cm-muted);
+}
+.cm-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+.cm-modal-hint {
+  font-size: 12.5px;
+  color: var(--cm-muted);
+}
+.cm-modal-actions .cm-btn {
+  height: 38px;
+}
+
+kbd.cm-key {
+  display: inline-block;
+  min-width: 22px;
+  padding: 2px 7px;
+  box-sizing: border-box;
+  border: 1px solid var(--cm-line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--cm-inset);
+  color: var(--cm-ink);
+  text-align: center;
+  font: 500 12px var(--cm-font-mono);
+}
+.cm-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cm-keys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13.5px;
+  border-bottom: 1px solid color-mix(in oklab, var(--cm-line) 60%, transparent);
+}
+.cm-keys li > span:last-child {
+  display: inline-flex;
+  gap: 4px;
+}
+.cm-keys-head {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0 !important;
+  font: 500 10.5px var(--cm-font-mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--cm-chalk);
+}
+.cm-keys-head:first-child {
+  margin-top: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page tabs                                                           */
+/* ------------------------------------------------------------------ */
+.cm-pages {
+  position: absolute;
+  top: 14px;
+  left: 456px;
+  right: 168px;
+  z-index: 400;
+  display: flex;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+.cm-pagebar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  max-width: 100%;
+  padding: 0 5px;
+  box-sizing: border-box;
+  pointer-events: all;
+}
+.cm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cm-tabs::-webkit-scrollbar {
+  display: none;
+}
+.cm-tab {
+  touch-action: pan-x;
+  user-select: none;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  max-width: 170px;
+  padding: 0 4px 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--cm-muted) !important;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cm-tab > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-tab:hover {
+  background: var(--cm-panel-2);
+  color: var(--cm-ink) !important;
+}
+.cm-tab[data-active='true'] {
+  background: var(--cm-chalk);
+  color: var(--cm-chalk-ink) !important;
+}
+.cm-tab[data-active='false'] {
+  padding-right: 12px;
+}
+.cm-tab[data-dragging='true'] {
+  opacity: 0.45;
+}
+.cm-tab[data-drop='before']::before,
+.cm-tab[data-drop='after']::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--cm-chalk);
+}
+.cm-tab[data-drop='before']::before {
+  left: -3px;
+}
+.cm-tab[data-drop='after']::after {
+  right: -3px;
+}
+.cm-tab-more {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit !important;
+  opacity: 0.8;
+}
+.cm-tab-more:hover {
+  background: color-mix(in oklab, #000 16%, transparent);
+  opacity: 1;
+}
+.cm-tab-rename {
+  width: 110px;
+  height: 26px;
+  margin-left: -4px;
+  padding: 0 8px;
+  border: 1px solid var(--cm-chalk-ink);
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--cm-chalk-ink) 12%, transparent);
+  color: var(--cm-chalk-ink);
+  font: 600 13px var(--cm-font-ui);
+  outline: none;
+}
+.cm-addtab {
+  flex: none;
+  margin-left: 2px;
+}
+.cm-menu {
+  pointer-events: all;
+  position: fixed;
+  z-index: 700;
+  min-width: 176px;
+  padding: 5px;
+  animation: cm-pop 0.14s ease-out;
+}
+.cm-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cm-ink) !important;
+  font-size: 13.5px;
+  text-align: left;
+}
+.cm-menu button:hover:not(:disabled) {
+  background: var(--cm-panel-2);
+}
+.cm-menu button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.cm-menu button.cm-danger {
+  color: var(--cm-bad) !important;
+}
+.cm-menu hr {
+  height: 1px;
+  margin: 4px 6px;
+  border: 0;
+  background: var(--cm-line);
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1060px) {
+  .cm-pages {
+    top: 68px;
+    left: 14px;
+    right: 14px;
+  }
+}
+@media (max-width: 640px) {
+  .cm-keys {
+    grid-template-columns: 1fr;
+  }
+  .cm-domain {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-gpanel,
+  .cm-modal,
+  .cm-backdrop,
+  .cm-menu {
+    animation: none;
+  }
+}
+
+/* A matrix card is never a scroll container: focusing a cell cannot shift its contents. */
+.cm-card.cm-matrix {
+  overflow: clip;
+}
+
+/* The first-run hint sits over the middle of the canvas, so strokes must pass through it. */
+.cm-empty {
+  pointer-events: none;
+}
+.cm-empty button {
+  pointer-events: all;
+}
